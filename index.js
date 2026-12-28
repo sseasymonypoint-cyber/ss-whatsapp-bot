@@ -6,7 +6,8 @@ const ACCESS_TOKEN = process.env.ACCESS_TOKEN;
 const PHONE_NUMBER_ID = process.env.PHONE_NUMBER_ID;
 const VERIFY_TOKEN = process.env.VERIFY_TOKEN || "ss_bot_2026";
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-const OWNER_NUMBER = process.env.OWNER_NUMBER || "917678492578"; // Chacha ka WhatsApp
+const OWNER_NUMBER = process.env.OWNER_NUMBER || "917678492578";
+const WABA_ID = "1202228375478027";
 
 // Personal numbers jinko bot reply NAHI karega (91 ke saath, bina +)
 const IGNORED_NUMBERS = [
@@ -31,7 +32,6 @@ const REPLIES = {
   "5": `*5. Insurance Services:*\n• Bike / Car Insurance (Third-Party & Comprehensive)\n• Commercial Vehicle Insurance & Renewal\n\nQuote jaanne ke liye apni *Gaadi ka Number (RC Photo)* aur purani policy (agar ho) yahan bhej dein. Menu ke liye *Hi* likhein.`
 };
 
-// Mon–Sat, 9 AM – 9 PM IST (Sunday Closed)
 function isShopOpen() {
   const ist = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
   const day = ist.getDay();
@@ -49,11 +49,13 @@ async function sendWhatsApp(payload) {
     },
     body: JSON.stringify({ messaging_product: "whatsapp", ...payload })
   });
-  if (!res.ok) console.error("WhatsApp Error:", await res.text());
+  const text = await res.text();
+  if (!res.ok) console.error("WhatsApp Error:", text);
+  return text;
 }
 
 async function sendMenu(to) {
-  await sendWhatsApp({
+  return sendWhatsApp({
     to,
     type: "interactive",
     interactive: {
@@ -117,6 +119,21 @@ app.get("/privacy", (req, res) =>
   )
 );
 
+// 1-click Meta WABA Subscribe
+app.get("/subscribe", async (req, res) => {
+  const r = await fetch(`https://graph.facebook.com/v25.0/${WABA_ID}/subscribed_apps`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${ACCESS_TOKEN}` }
+  });
+  res.send(await r.text());
+});
+
+// 1-click Direct Menu Test to Owner WhatsApp
+app.get("/test", async (req, res) => {
+  const result = await sendMenu(OWNER_NUMBER);
+  res.send(result);
+});
+
 app.get("/webhook", (req, res) => {
   if (req.query["hub.mode"] === "subscribe" && req.query["hub.verify_token"] === VERIFY_TOKEN) {
     return res.status(200).send(req.query["hub.challenge"]);
@@ -126,6 +143,7 @@ app.get("/webhook", (req, res) => {
 
 app.post("/webhook", async (req, res) => {
   res.sendStatus(200);
+  console.log("INCOMING:", JSON.stringify(req.body));
   try {
     const value = req.body.entry?.[0]?.changes?.[0]?.value;
     const msg = value?.messages?.[0];
@@ -135,7 +153,6 @@ app.post("/webhook", async (req, res) => {
     const name = value?.contacts?.[0]?.profile?.name || "Customer";
     if (IGNORED_NUMBERS.includes(from)) return;
 
-    // Photo ya PDF aaye toh seedha Chacha ke WhatsApp par forward
     if (msg.type === "image" || msg.type === "document") {
       const label = lastServiceByUser.get(from) || "General Enquiry";
       const caption = `📄 *Naya Document!*\nCustomer: ${name} (+${from})\nService: ${label}`;
