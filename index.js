@@ -111,6 +111,12 @@ RULES:
 
 app.get("/", (req, res) => res.send("SS EASY MONEY POINT Bot is live!"));
 
+app.get("/privacy", (req, res) =>
+  res.send(
+    "<h2>Privacy Policy - SS EASY MONEY POINT</h2><p>Customer messages and documents sent on WhatsApp are used only to provide requested PAN, Aadhaar, Voter ID, Tata Power, and Insurance services. We never sell personal data or ask for Aadhaar OTPs. Contact: +91 76784 92578.</p>"
+  )
+);
+
 app.get("/webhook", (req, res) => {
   if (req.query["hub.mode"] === "subscribe" && req.query["hub.verify_token"] === VERIFY_TOKEN) {
     return res.status(200).send(req.query["hub.challenge"]);
